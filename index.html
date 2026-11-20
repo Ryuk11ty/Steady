@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Steady: student health tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f1219;--sf:#171c26;--sf2:#1e2430;--ln:#2a3140;--tx:#e9ecf2;--mu:#8e98ab;--ac:#8aa2ff;--ok:#5fd6a8;--wr:#ffb86b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Sora",system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:24px}
+main{max-width:560px;margin:0 auto;padding:18px 16px}
+h1{font-size:24px;margin:4px 0 2px;letter-spacing:-.02em}
+h2{font-size:17px;margin:22px 0 8px}
+p{margin:4px 0}
+.mu{color:var(--mu);font-size:13px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:10px 0}
+.row{display:flex;align-items:center;gap:12px}
+.chk{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--sf);border:1px solid var(--ln);border-radius:14px;margin:8px 0;cursor:pointer;user-select:none;width:100%;text-align:left;color:var(--tx);font:inherit}
+.chk .b{width:24px;height:24px;border-radius:8px;border:2px solid var(--ln);flex:none;display:grid;place-items:center;font-size:14px;color:#0f1219}
+.chk.on{border-color:#2f5b4c;background:#16251f}
+.chk.on .b{background:var(--ok);border-color:var(--ok)}
+.chk.on span.t{color:var(--mu);text-decoration:line-through}
+.tag{font-size:12px;color:var(--ac);margin-left:auto}
+nav{position:sticky;top:0;z-index:5;background:#0f1219f2;border-bottom:1px solid var(--ln);display:flex;gap:8px;overflow-x:auto;padding:10px 12px;backdrop-filter:blur(10px);scrollbar-width:none}
+nav button{flex:none;background:var(--sf);border:1px solid var(--ln);border-radius:999px;color:var(--tx);font:inherit;font-size:14px;font-weight:600;padding:9px 14px;display:flex;gap:6px;align-items:center;cursor:pointer}
+
+nav button.on{background:var(--ac);border-color:var(--ac);color:#0f1219}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.chip{background:var(--sf2);border:1px solid var(--ln);color:var(--tx);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:var(--ac);color:#0f1219;border-color:var(--ac);font-weight:600}
+textarea,input[type=text]{width:100%;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;color:var(--tx);font:inherit;padding:11px;margin:5px 0}
+textarea{min-height:200px;resize:vertical}
+.ring{width:132px;height:132px;flex:none}
+.big{font-size:30px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:10px}
+.bars div{flex:1;background:var(--ac);border-radius:6px 6px 2px 2px;min-height:3px}
+.bars span{display:block;text-align:center;font-size:11px;color:var(--mu);margin-top:4px}
+.prob{border-left:3px solid var(--ln)}
+.prob.on{border-left-color:var(--ac)}
+.prob ul{margin:6px 0;padding-left:18px}
+.prob li{margin:3px 0;font-size:13.5px}
+.doc{font-size:12.5px;color:var(--wr);margin-top:6px}
+.btn{background:var(--ac);color:#0f1219;border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+#toast{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));background:var(--ac);color:#0f1219;padding:12px 14px;border-radius:14px;font-weight:600;display:none;z-index:9}
+.sw{display:flex;gap:8px;align-items:center;margin:8px 0}
+.sw input{accent-color:var(--ac);width:18px;height:18px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cd{padding:9px 0;border-radius:10px;font-size:13px;border:1px solid transparent}
+.cd.td{border-color:var(--ac);font-weight:700}
+.demo svg{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<div id="toast" role="status"></div>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script>
+var S={};
+try{S=JSON.parse(localStorage.getItem("steady1"))||{}}catch(e){}
+S.p=S.p||[];S.o=S.o||[];S.ft=S.ft||{0:45,1:15,2:15,3:15,4:15,5:15,6:30};S.d=S.d||{};S.n=S.n||"";S.eq=S.eq||"bands";S.t=S.t||20;S.r=S.r||{};
+function save(){try{localStorage.setItem("steady1",JSON.stringify(S))}catch(e){}}
+function key(o){var d=new Date();d.setDate(d.getDate()+(o||0));return d.toLocaleDateString("en-CA")}
+function day(k){return S.d[k]=S.d[k]||{c:{},x:{},s:0,t:["","",""],tc:[0,0,0]}}
+var tab="today";
+var DISC='<p class="doc" style="margin-top:26px">Disclaimer: Steady is not medical advice, and its tips are not clinically tested. They are gathered from studies, books and articles on health and lifestyle to help people feel fitter, happier and healthier. Results vary. If you have a health condition, take medication, or feel pain, dizziness or unwell, talk to a doctor.</p>';
+var B=[
+{id:"wake",l:"Woke up on time"},{id:"bf",l:"Ate breakfast"},{id:"wat",l:"Drank 6+ glasses of water"},
+{id:"mv",l:"Did my movement session"},{id:"walk",l:"10-15 min walk after my biggest meal"},{id:"steps",l:"Stayed active: walks or steps (aim 8,000)"},{id:"liq",l:"Went easy on sugary drinks"},{id:"plate",l:"Built my plate: protein, veg, carbs, fats"},{id:"kit",l:"No heavy late-night snacking"},{id:"sun",l:"Got morning light within an hour of waking"},{id:"fun",l:"Did something I enjoy"},{id:"scr",l:"No screens 30 min before bed"},{id:"slp",l:"Asleep by midnight"}];
+var P={
+sleep:{n:"Bad sleep and late-night studying",i:"🌙",tips:["Wake at the same time every day, weekends too","Set a hard stop time for study and keep it","Phone charges across the room"],h:{id:"p_sleep",l:"Stopped work by my hard-stop time"},doc:"See a doctor if you stay exhausted despite 7+ hours or snore loudly."},
+posture:{n:"Back, neck and posture pain",i:"🪑",tips:["Stand and stretch every 45 minutes","Screen at eye level, back supported","Do 10 chin tucks and shoulder rolls daily"],h:{id:"p_posture",l:"Stretch break every hour"},doc:"See a doctor for pain that spreads, numbs or lasts over 2 weeks."},
+eyes:{n:"Eye strain and headaches",i:"👀",tips:["20-20-20: every 20 min look 20 ft away for 20 sec","Lower screen brightness at night","Drink water and blink more"],h:{id:"p_eyes",l:"Used the 20-20-20 rule"},doc:"See an eye doctor if headaches or blurry vision keep returning."},
+meals:{n:"Skipping meals and low energy",i:"🍽️",tips:["Eat something within an hour of waking","Keep easy snacks: banana, peanuts, curd, eggs","Add protein to each meal: dal, paneer, eggs, milk"],h:{id:"p_meals",l:"Ate 3 meals, no long gaps"},doc:"Talk to a doctor if you feel dizzy, faint or tired for weeks."},
+stress:{n:"Stress and exam anxiety",i:"🫧",tips:["Breathe in 4 sec, out 6 sec, for 2 minutes","Write worries down, then pick one next step","Talk to a friend or family member daily"],h:{id:"p_stress",l:"Did a 2-minute calm-down"},doc:"If things feel heavy for 2+ weeks, talk to a counselor or someone you trust."},
+focus:{n:"Procrastination and phone distraction",i:"🎯",tips:["Work in 25-minute blocks, phone in another room","Do the hardest task first","Write tomorrow's top 3 tonight"],h:{id:"p_focus",l:"Phone away during study blocks"},doc:""},
+weak:{n:"Low activity and feeling weak",i:"💪",tips:["Walk 10 minutes after meals","Build up slowly: add 1 rep or set each week","Sleep and protein matter as much as workouts"],h:{id:"p_weak",l:"Walked 10 min after a meal"},doc:"Check with a doctor before starting hard training if you have any health condition."},
+caff:{n:"Too much caffeine and junk food",i:"☕",tips:["No tea or coffee after 4 pm","Swap one junk snack for fruit or nuts","Drink water first when you feel a craving"],h:{id:"p_caff",l:"No caffeine after 4 pm"},doc:""},
+social:{n:"Feeling isolated or homesick",i:"🤝",tips:["Message one friend or family member daily","Join a sport or club session weekly","Eat meals with someone when you can"],h:{id:"p_social",l:"Talked with someone I like"},doc:"If loneliness feels heavy, reach out to a counselor or a trusted person."},
+wrist:{n:"Wrist and hand strain from typing",i:"🖐️",tips:["Keep wrists straight, elbows at 90°","Shake out hands and stretch fingers each hour","Use a mouse or keyboard that fits your hand"],h:{id:"p_wrist",l:"Did wrist stretches"},doc:"See a doctor for tingling, numbness or pain at night."}
+};
+var W={
+bodyweight:{10:["Pushups 3×8","Squats 3×15","Plank 3×20s","Glute bridges 2×12"],
+20:["Pushups 3×10","Squats 3×15","Reverse lunges 3×10 each","Pike pushups 3×8","Towel rows 3×10","Plank 3×30s","Dead bug 2×10"],
+30:["Pushups 4×10","Squats 4×15","Reverse lunges 3×12 each","Pike pushups 3×10","Chair dips 3×10","Towel rows 3×12","Plank 3×40s","Superman hold 3×15s","Stretch 3 min"]},
+home:{10:["Backpack squats 3×12 (bag filled with books)","Pushups, hands on a bed or chair edge 3×8","Backpack rows 3×10 each side","Step-ups on a sturdy chair or bed 2×10 each"],
+20:["Backpack goblet squats 3×12","Pushups (raise hands on a bed edge if needed) 3×10","Water bottle or backpack rows 3×10 each","Chair dips 3×10","Bottle overhead press 3×10","Step-ups on a sturdy bench or bed 3×10 each","Plank 3×30s"],
+30:["Backpack goblet squats 4×12","Pushups 4×10","Backpack rows 4×10 each","Chair dips 3×12","Bottle overhead press 3×12","Bottle curls 3×12","Backpack swings (kettlebell style) 3×12","Plank 3×40s","Stretch 3 min"]},
+gym:{10:["Goblet squats 3×10","Dumbbell rows 3×10 each","Pushups 2×10","Dumbbell shoulder press 2×10"],
+20:["Goblet squats 3×10","Dumbbell bench press 3×10","Dumbbell rows 3×10 each","Shoulder press 3×10","Romanian deadlift 3×10","Plank 3×30s"],
+30:["Squats 4×8","Bench press 4×8","Rows 4×10","Overhead press 3×10","Romanian deadlift 3×10","Lat pulldown or pullups 3×8","Biceps curls 2×12","Core and stretch 5 min"]},
+bands:{10:["Band rows 3×12","Band squats 3×12","Pushups 2×8","Band pull-aparts 2×15"],
+20:["Band rows 3×12","Band chest press 3×12","Band squats 3×12","Band shoulder press 3×10","Band pull-aparts 3×15","Plank 3×30s"],
+30:["Band rows 4×12","Band chest press 4×12","Band squats 4×12","Band shoulder press 3×10","Band bicep curls 3×12","Band tricep pushdowns 3×12","Band pull-aparts 3×15","Stretch 3 min"]}
+};
+var CORE=["wake","bf","wat","mv","slp"];
+function habits(){var h=B.filter(function(x){return CORE.indexOf(x.id)>-1||S.o.indexOf(x.id)>-1});S.p.forEach(function(id){if(P[id])h.push(P[id].h)});return h}
+function score(k){var d=S.d[k];if(!d)return 0;var h=habits(),n=0;h.forEach(function(x){if(d.c[x.id])n++});return n/h.length}
+function streak(){var n=0,o=0;if(score(key(0))<.5)o=-1;for(;;o--){if(score(key(o))>=.5)n++;else break;if(n>400)break}return n}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function go(t){tab=t;render();window.scrollTo(0,0)}
+function ar(){var t=document.getElementById("rt").value,l=document.getElementById("rl").value.trim();if(!t)return;S.rm=S.rm||[];S.rm.push({t:t,l:l||"Reminder",on:true});S.rm.sort(function(a,b){return a.t<b.t?-1:1});save();askN();render()}
+function dr(i){S.rm.splice(i,1);save();render()}
+function tg(id){var d=day(key(0));d.c[id]=!d.c[id];save();render()}
+function chkBtn(id,l,on,fn,tag){return '<button class="chk'+(on?' on':'')+'" onclick="'+fn+'"><span class="b">'+(on?'✓':'')+'</span><span class="t">'+esc(l)+'</span>'+(tag?'<span class="tag">'+tag+'</span>':'')+'</button>'}
+function ring(p){var c=2*Math.PI*52,o=c*(1-p);return '<svg class="ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#2a3140" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="#8aa2ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+c+'" stroke-dashoffset="'+o+'" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" fill="#e9ecf2" font-size="26" font-weight="700">'+Math.round(p*100)+'%</text></svg>'}
+function vToday(){
+var k=key(0),d=day(k),h=habits(),dt=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+var s='<h1>Today</h1><p class="mu">'+dt+'</p><div class="card row">'+ring(score(k))+'<div><div class="big">'+streak()+'-day streak</div><p class="mu">A day counts when you finish half your habits. Small and steady wins.</p></div></div><h2>Daily check-in</h2>';
+h.forEach(function(x){s+=chkBtn(x.id,x.l,d.c[x.id],"tg('"+x.id+"')",x.id.indexOf("p_")==0?"your focus":"")});
+if(!S.p.length)s+='<p class="mu">Add your own problem areas in the Problems tab to get extra daily habits.</p>';
+s+='<h2>Reminders</h2><p class="mu">These alert you while this page is open. For alarms when it’s closed, also set them in your phone’s clock.</p>';
+S.rm=S.rm||[];if(!S.rm.length)s+='<p class="mu">No reminders yet. Add your own below.</p>';S.rm.forEach(function(r,i){s+='<div class="sw"><input type="checkbox" '+(r.on?'checked':'')+' onchange="S.rm['+i+'].on=this.checked;save();askN()"><span style="flex:1">'+esc(r.t)+' · '+esc(r.l)+'</span><button class="chip" onclick="dr('+i+')">Delete</button></div>'});s+='<div class="row" style="margin-top:8px"><input type="time" id="rt" value="08:00" style="width:112px;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;color:var(--tx);font:inherit;padding:9px"><input type="text" id="rl" placeholder="Reminder name" style="margin:0"><button class="btn" onclick="ar()">Add</button></div>';
+return s}
+function vMove(){
+var pl=plan();var s='<h1>Move</h1><p class="mu">Pick your gear. Your workout follows your free time and the day.</p><h2>Equipment</h2><div class="chips">';
+[["bodyweight","Bodyweight only"],["home","Household items"],["bands","Resistance bands"],["gym","Gym or dumbbells"]].forEach(function(e){s+='<button class="chip'+(S.eq==e[0]?' on':'')+'" onclick="S.eq=\''+e[0]+'\';save();render()">'+e[1]+'</button>'});
+s+='</div><div class="card"><b>'+pl.focus+' day</b><p class="mu">'+(pl.t?pl.t+'-minute session':'Light day')+', based on your free time. Change it in Calendar.</p></div><h2>Your session</h2>';
+var d=day(key(0)),L=pl.list,all=true;
+L.forEach(function(e,i){var id=pl.id+i,on=d.x[id];if(!on)all=false;s+=chkBtn(id,e,on,"tx('"+id+"')")});
+s+='<p class="mu" style="margin-top:12px">To build muscle: add 1 rep or 1 set each week, eat enough protein (eggs, dal, paneer, curd, milk) and sleep 7+ hours. Rest 1 to 2 days a week. Start light and add weight slowly.</p>'+(S.eq=="home"?'<p class="doc">Use sturdy furniture only, close bag straps, fill bottles tightly, and move with control. Stop if anything hurts.</p>':'');
+s+='<h2>How to do them</h2>'+demos(pl.list);return s}
+function tx(id){var d=day(key(0));d.x[id]=!d.x[id];var p=plan(),all=true;p.list.forEach(function(e,i){if(!d.x[p.id+i])all=false});d.c.mv=all;save();render()}
+function vStudy(){
+var k=key(0),d=day(k),y=day(key(-1)),s='<h1>Study</h1><p class="mu">Focus in 25-minute blocks, phone in another room.</p><div class="card row"><div><div class="big">'+d.s+' blocks</div><p class="mu">done today</p></div><div style="margin-left:auto" class="chips"><button class="chip" onclick="sb(1)">+1 block</button><button class="chip" onclick="sb(-1)">−1</button></div></div>';
+s+='<h2>Today’s top 3</h2>';
+var any=false;y.t.forEach(function(t,i){if(t){any=true;s+=chkBtn("t"+i,t,d.tc[i],"tt("+i+")")}});
+if(!any)s+='<p class="mu">Nothing planned from last night. Write tomorrow’s top 3 below tonight.</p>';
+var n=day(key(1));
+s+='<h2>Tomorrow’s top 3</h2>';
+for(var i=0;i<3;i++)s+='<input type="text" placeholder="Task '+(i+1)+'" value="'+esc(n.t[i])+'" oninput="day(key(1)).t['+i+']=this.value;save()">';
+s+='<h2>Study notes</h2><textarea placeholder="Write what you learned, what is confusing, formulas to remember…" oninput="day(key(0)).sn=this.value;save()">'+esc(d.sn||"")+'</textarea>';
+return s}
+function sb(n){var d=day(key(0));d.s=Math.max(0,d.s+n);save();render()}
+function tt(i){var d=day(key(0));d.tc[i]=d.tc[i]?0:1;save();render()}
+function vProb(){
+var s='<h1>Problems</h1><p class="mu">Pick the ones that sound like you. Each adds a daily habit to Today. Wellness tips only, not medical advice.</p>';
+Object.keys(P).forEach(function(id){var p=P[id],on=S.p.indexOf(id)>-1;
+s+='<div class="card prob'+(on?' on':'')+'"><div class="row"><span style="font-size:24px">'+p.i+'</span><b>'+p.n+'</b></div><ul>';
+p.tips.forEach(function(t){s+='<li>'+esc(t)+'</li>'});
+s+='</ul>'+(p.doc?'<p class="doc">'+esc(p.doc)+'</p>':'')+'<div class="chips"><button class="chip'+(on?' on':'')+'" onclick="tp(\''+id+'\')">'+(on?'✓ Tracking this':'Track this')+'</button></div></div>'});
+s+='<h2>More habits you can add</h2><p class="mu">Keep your list short. Add only what you need.</p><div class="chips">';B.forEach(function(x){if(CORE.indexOf(x.id)<0){var on=S.o.indexOf(x.id)>-1;s+='<button class="chip'+(on?' on':'')+'" onclick="to(\''+x.id+'\')">'+esc(x.l)+'</button>'}});return s+'</div>'}
+function to(id){var i=S.o.indexOf(id);if(i>-1)S.o.splice(i,1);else S.o.push(id);save();render()}
+function tp(id){var i=S.p.indexOf(id);if(i>-1)S.p.splice(i,1);else S.p.push(id);save();render()}
+function vNotes(){return '<h1>Notes</h1><p class="mu">Your personal and work notes. Saved only on this phone.</p><textarea style="min-height:360px" placeholder="Ideas, to-dos, things on your mind…" oninput="S.n=this.value;save()">'+esc(S.n)+'</textarea>'}
+function vStats(){
+var s='<h1>Progress</h1><div class="card row"><div><div class="big">'+streak()+'</div><p class="mu">day streak</p></div>';
+var tot=0,days=Object.keys(S.d);days.forEach(function(k){tot+=S.d[k].s||0});
+s+='<div><div class="big">'+tot+'</div><p class="mu">study blocks</p></div><div><div class="big">'+days.filter(function(k){return score(k)>=.5}).length+'</div><p class="mu">good days</p></div></div><h2>Last 7 days</h2><div class="card"><div class="bars">';
+for(var o=-6;o<=0;o++){var k=key(o),p=Math.round(score(k)*100),nm=new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}).slice(0,2);s+='<div style="height:'+Math.max(3,p)+'%"><span style="margin-top:'+(p>85?'-18':'0')+'px"></span></div>'}
+s+='</div><div class="bars" style="height:auto;margin:6px 0 0;align-items:flex-start">';
+for(var o=-6;o<=0;o++){var k=key(o);s+='<span style="flex:1;text-align:center;font-size:11px;color:#8e98ab;background:none;min-height:0">'+new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}).slice(0,2)+'</span>'}
+s+='</div></div><p class="mu">Your data stays on this device. Clearing browser data erases it.</p>';
+return s}
+function vDiet(){
+var s='<h1>Diet</h1><p class="mu">Simple eating habits for steady energy, mood and health. Take what helps; there is no need to follow it strictly.</p><h2>The hand-portion plate</h2><p class="mu">Use your hand to size each meal. No counting needed.</p>';
+[["🥚","Protein: 1 palm","Eggs, dal, paneer, chicken, curd, soy. Key for building muscle."],["🥦","Vegetables: 1-2 fists","Sabzi, salad, sprouts. Fills you up and keeps you steady."],["🍚","Carbs: 1 cupped hand","Roti, rice, oats, poha. Choose whole grains when you can."],["🥜","Fats: 1 thumb","Nuts, ghee, a little oil, seeds."]].forEach(function(r){s+='<div class="card row"><span style="font-size:26px">'+r[0]+'</span><div><b>'+r[1]+'</b><p class="mu">'+r[2]+'</p></div></div>'});
+s+='<h2>Easy habits that help</h2><div class="card prob on"><ul><li>Go easy on sugary drinks, packaged juice and alcohol. Water is your best default.</li><li>Walk 10-15 minutes after your biggest meal.</li><li>Repeat a few go-to meals so deciding is easy.</li><li>Try to avoid heavy snacking late at night.</li><li>Move through the day. Around 8,000 steps is a good target.</li><li>Sleep 7-8 hours and get morning light.</li></ul></div><p class="doc">If you have diabetes, high blood pressure, take medication or have any health condition, check with a doctor before changing your diet.</p><p class="mu" style="margin-top:10px">Tick these in Today’s check-in. They’re already in your daily habits.</p>';
+return s}
+var FOC=[["Active fun",null],["Push",/push|press|dip|chest|tricep/i],["Legs",/squat|lunge|step|deadlift|bridge/i],["Core and mobility",/plank|dead bug|superman|stretch|glute/i],["Pull",/row|pull|curl|swing/i],["Full body",null],["Full body",null]];
+function plan(){var dw=new Date().getDay(),m=S.ft[dw],t=m<=0?0:m<=12?10:m<=25?20:30,f=FOC[dw],L;
+if(!t)L=["Easy walk 10 minutes","Stretch 5 minutes"];
+else if(dw==0)L=["Play a sport or brisk walk, 20-30 min","Stretch 5 min"];
+else{L=W[S.eq][t];if(f[1]){var q=L.filter(function(e){return f[1].test(e)});if(q.length>=2)L=q.concat(["Stretch 3 min"])}}
+return{focus:t?f[0]:"Rest",t:t,list:L,id:S.eq+"_"+t+"_"+dw+"_"}}
+var PO={
+squat:{n:"Hips back, chest up, knees over toes.",f:["58,10|58,16 58,38;58,38 58,50 56,62 64,62;58,20 72,24","70,24|68,29 52,44;52,44 72,50 62,62 70,62;66,31 84,34"]},
+pushup:{n:"Body in one line, lower your chest toward the floor.",f:["18,28|24,32 62,42 100,60;28,33 28,60","18,46|24,50 62,52 100,60;28,51 38,42 28,60"]},
+plank:{n:"Hold a straight line from head to heels.",f:["18,40|24,44 62,48 100,60;26,45 26,60"]},
+row:{n:"Hinge forward, pull the weight to your ribs.",f:["30,20|36,26 62,38;62,38 60,50 58,62 66,62;42,28 44,48","30,20|36,26 62,38;62,38 60,50 58,62 66,62;42,28 52,36 50,28"]},
+press:{n:"Press straight up, ribs down.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 70,26 70,16","60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 68,8 68,0"]},
+lunge:{n:"Step, drop the back knee, push back up.",f:["58,10|58,16 58,38;58,38 58,50 56,62 64,62;58,22 66,28","62,14|62,20 62,36;62,36 80,42 80,62 86,62;62,36 44,52 36,62"]},
+bridge:{n:"Lift hips until knees, hips and shoulders line up.",f:["14,54|20,58 56,58;56,58 76,40 84,60 92,60","14,54|20,58 54,44;54,44 76,40 84,60 92,60"]},
+dip:{n:"Hands on a sturdy bench or chair, bend your elbows.",f:["42,10|10,34 46,34;42,18 42,34;42,16 44,44;44,44 70,46 76,62","42,10|10,34 46,34;42,28 34,34;42,26 44,52;44,52 70,52 76,62"]},
+curl:{n:"Elbows tight to your sides, curl up slowly.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 62,32 62,44","60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 62,32 74,26"]},
+stretch:{n:"Move slowly and breathe.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 60,2","66,12|60,16 56,38;56,38 56,50 54,62 62,62;60,20 74,6"]}};
+function poseOf(e){return /push/i.test(e)?"pushup":/plank|dead bug|superman/i.test(e)?"plank":/squat|goblet|swing/i.test(e)?"squat":/lunge|step/i.test(e)?"lunge":/bridge/i.test(e)?"bridge":/dip/i.test(e)?"dip":/curl|pushdown/i.test(e)?"curl":/press/i.test(e)?"press":/row|pull|deadlift/i.test(e)?"row":"stretch"}
+function fig(f){var p=f.split("|"),h=p[0].split(","),s='<circle cx="'+h[0]+'" cy="'+h[1]+'" r="6" fill="none" stroke="#8aa2ff" stroke-width="2.5"/>';p[1].split(";").forEach(function(l){s+='<polyline points="'+l+'" fill="none" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'});return '<svg viewBox="0 0 120 70"><line x1="0" y1="63" x2="120" y2="63" stroke="#2a3140"/>'+s+'</svg>'}
+function demos(L){var seen={},s='';L.forEach(function(e){var k=poseOf(e);if(seen[k])return;seen[k]=1;var o=PO[k];s+='<div class="card"><b>'+esc(e.replace(/ \d.*$/,""))+'</b><div class="row demo">'+o.f.map(fig).join('<span class="mu">→</span>')+'</div><p class="mu">'+o.n+'</p></div>'});return s}
+function vCal(){var n=new Date(),y=n.getFullYear(),m=n.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),s='<h1>Calendar</h1><p class="mu">'+n.toLocaleDateString(undefined,{month:"long",year:"numeric"})+'. Brighter days mean more habits done.</p><div class="card"><div class="cal">';
+["S","M","T","W","T","F","S"].forEach(function(x){s+='<b class="mu">'+x+'</b>'});
+for(var i=0;i<first;i++)s+='<i></i>';
+for(var d=1;d<=dim;d++){var k=new Date(y,m,d).toLocaleDateString("en-CA"),p=score(k);s+='<span class="cd'+(d==n.getDate()?' td':'')+'" style="background:rgba(138,162,255,'+(p*.7).toFixed(2)+')">'+d+'</span>'}
+s+='</div></div><h2>Your weekly plan</h2><p class="mu">Set your free minutes for each day. The Move tab picks a different workout focus each day to fit.</p>';
+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(function(nm,i){s+='<div class="card"><div class="row"><b style="width:44px">'+nm+'</b><span class="mu">'+FOC[i][0]+'</span></div><div class="chips">';[0,10,20,30].forEach(function(t){s+='<button class="chip'+(S.ft[i]==t?' on':'')+'" onclick="S.ft['+i+']='+t+';save();render()">'+(t?t+(t==30?'+':'')+' min':'Rest')+'</button>'});s+='</div></div>'});
+return s}
+var V={today:vToday,move:vMove,cal:vCal,study:vStudy,diet:vDiet,problems:vProb,notes:vNotes,stats:vStats};
+var NV=[["today","📅","Today"],["move","🏋️","Move"],["cal","🗓️","Calendar"],["study","📚","Study"],["diet","🥗","Diet"],["problems","🩺","Problems"],["notes","📝","Notes"],["stats","📈","Progress"]];
+function render(){
+var a=document.activeElement;if(a&&(a.tagName=="TEXTAREA"||a.tagName=="INPUT")&&a.type!="checkbox")return renderNavOnly();
+$app.innerHTML=V[tab]()+DISC;renderNavOnly()}
+function renderNavOnly(){$nav.innerHTML=NV.map(function(n){return '<button class="'+(n[0]==tab?'on':'')+'" onclick="go(\''+n[0]+'\')"><span class="i">'+n[1]+'</span>'+n[2]+'</button>'}).join("");var a=$nav.querySelector(".on");if(a&&a.scrollIntoView)a.scrollIntoView({inline:"center",block:"nearest"})}
+var $app=document.getElementById("app"),$nav=document.getElementById("nav");
+function askN(){try{if("Notification" in window&&Notification.permission=="default")Notification.requestPermission()}catch(e){}}
+var RM={wake:["08:00","Time to wake up"],bf:["08:30","Eat something before you leave"],study:["18:45","Start your study block"],stop:["23:15","Stop work and wind down"],bed:["23:45","Get in bed. Sleep time"]};
+var lastF="";
+setInterval(function(){var n=new Date(),hm=("0"+n.getHours()).slice(-2)+":"+("0"+n.getMinutes()).slice(-2);if(hm==lastF)return;lastF=hm;
+(S.rm||[]).forEach(function(r){if(r.on&&r.t==hm){var t=document.getElementById("toast");t.textContent=r.l;t.style.display="block";setTimeout(function(){t.style.display="none"},8000);try{if("Notification" in window&&Notification.permission=="granted")new Notification("Steady",{body:r.l})}catch(e){}}})},20000);
+render();
+</script>
+</body>
+</html>
