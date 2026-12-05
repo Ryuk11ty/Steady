@@ -48,9 +48,11 @@ textarea{min-height:200px;resize:vertical}
 .sw{display:flex;gap:8px;align-items:center;margin:8px 0}
 .sw input{accent-color:var(--ac);width:18px;height:18px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
-.cd{padding:9px 0;border-radius:10px;font-size:13px;border:1px solid transparent}
+.cd{padding:9px 0;border-radius:10px;font:inherit;font-size:13px;color:var(--tx);border:1px solid transparent;cursor:pointer;position:relative}
+.cd.sel{border-color:var(--ok)}
+.dot{position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--wr)}
 .cd.td{border-color:var(--ac);font-weight:700}
-.demo svg{flex:1;min-width:0}
+.demo svg{flex:1;min-width:0;background:var(--sf2);border-radius:12px}
 </style>
 </head>
 <body>
@@ -60,7 +62,7 @@ textarea{min-height:200px;resize:vertical}
 <script>
 var S={};
 try{S=JSON.parse(localStorage.getItem("steady1"))||{}}catch(e){}
-S.p=S.p||[];S.o=S.o||[];S.ft=S.ft||{0:45,1:15,2:15,3:15,4:15,5:15,6:30};S.d=S.d||{};S.n=S.n||"";S.eq=S.eq||"bands";S.t=S.t||20;S.r=S.r||{};
+function fixS(){S.p=S.p||[];S.o=S.o||[];S.bl=S.bl||25;S.ft=S.ft||{0:45,1:15,2:15,3:15,4:15,5:15,6:30};S.d=S.d||{};S.n=S.n||"";S.eq=S.eq||"bands";S.t=S.t||20;S.r=S.r||{};}fixS();
 function save(){try{localStorage.setItem("steady1",JSON.stringify(S))}catch(e){}}
 function key(o){var d=new Date();d.setDate(d.getDate()+(o||0));return d.toLocaleDateString("en-CA")}
 function day(k){return S.d[k]=S.d[k]||{c:{},x:{},s:0,t:["","",""],tc:[0,0,0]}}
@@ -119,13 +121,13 @@ var pl=plan();var s='<h1>Move</h1><p class="mu">Pick your gear. Your workout fol
 [["bodyweight","Bodyweight only"],["home","Household items"],["bands","Resistance bands"],["gym","Gym or dumbbells"]].forEach(function(e){s+='<button class="chip'+(S.eq==e[0]?' on':'')+'" onclick="S.eq=\''+e[0]+'\';save();render()">'+e[1]+'</button>'});
 s+='</div><div class="card"><b>'+pl.focus+' day</b><p class="mu">'+(pl.t?pl.t+'-minute session':'Light day')+', based on your free time. Change it in Calendar.</p></div><h2>Your session</h2>';
 var d=day(key(0)),L=pl.list,all=true;
-L.forEach(function(e,i){var id=pl.id+i,on=d.x[id];if(!on)all=false;s+=chkBtn(id,e,on,"tx('"+id+"')")});
+L.forEach(function(e,i){var id=pl.id+i,on=d.x[id];if(!on)all=false;s+=exRow(id,e,on,i)});
 s+='<p class="mu" style="margin-top:12px">To build muscle: add 1 rep or 1 set each week, eat enough protein (eggs, dal, paneer, curd, milk) and sleep 7+ hours. Rest 1 to 2 days a week. Start light and add weight slowly.</p>'+(S.eq=="home"?'<p class="doc">Use sturdy furniture only, close bag straps, fill bottles tightly, and move with control. Stop if anything hurts.</p>':'');
-s+='<h2>How to do them</h2>'+demos(pl.list);return s}
+return s}
 function tx(id){var d=day(key(0));d.x[id]=!d.x[id];var p=plan(),all=true;p.list.forEach(function(e,i){if(!d.x[p.id+i])all=false});d.c.mv=all;save();render()}
 function vStudy(){
-var k=key(0),d=day(k),y=day(key(-1)),s='<h1>Study</h1><p class="mu">Focus in 25-minute blocks, phone in another room.</p><div class="card row"><div><div class="big">'+d.s+' blocks</div><p class="mu">done today</p></div><div style="margin-left:auto" class="chips"><button class="chip" onclick="sb(1)">+1 block</button><button class="chip" onclick="sb(-1)">−1</button></div></div>';
-s+='<h2>Today’s top 3</h2>';
+var k=key(0),d=day(k),y=day(key(-1)),s='<h1>Study</h1><p class="mu">Add blocks, then start a timer for each one. Phone in another room.</p><div class="card row"><div><div class="big">'+d.s+'/'+(d.sp||0)+' blocks</div><p class="mu">done / planned today</p></div><div style="margin-left:auto" class="chips"><button class="chip" onclick="sb(1)">+1 block</button><button class="chip" onclick="sb(-1)">−1</button></div></div>';
+s+=blocks()+'<h2>Today’s top 3</h2>';
 var any=false;y.t.forEach(function(t,i){if(t){any=true;s+=chkBtn("t"+i,t,d.tc[i],"tt("+i+")")}});
 if(!any)s+='<p class="mu">Nothing planned from last night. Write tomorrow’s top 3 below tonight.</p>';
 var n=day(key(1));
@@ -133,7 +135,21 @@ s+='<h2>Tomorrow’s top 3</h2>';
 for(var i=0;i<3;i++)s+='<input type="text" placeholder="Task '+(i+1)+'" value="'+esc(n.t[i])+'" oninput="day(key(1)).t['+i+']=this.value;save()">';
 s+='<h2>Study notes</h2><textarea placeholder="Write what you learned, what is confusing, formulas to remember…" oninput="day(key(0)).sn=this.value;save()">'+esc(d.sn||"")+'</textarea>';
 return s}
-function sb(n){var d=day(key(0));d.s=Math.max(0,d.s+n);save();render()}
+function sb(n){var d=day(key(0)),min=0;Object.keys(d.bd||{}).forEach(function(i){min=Math.max(min,+i+1)});if(S.tm&&S.tm.k==key(0))min=Math.max(min,S.tm.i+1);d.sp=Math.max(min,(d.sp||0)+n);save();render()}
+function fmt(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60);s%=60;return m+":"+(s<10?"0":"")+s}
+var AC;function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state=="suspended")AC.resume()}catch(e){}}
+function beep(){try{ac();if(!AC)return;[0,.35,.7].forEach(function(t){var o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+t;o.frequency.value=880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.4,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.3);o.start(s);o.stop(s+.32)})}catch(e){}}
+function note(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},8000);try{if("Notification" in window&&Notification.permission=="granted")new Notification("Steady",{body:m})}catch(e){}try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+function blocks(){var d=day(key(0)),n=d.sp||0,bd=d.bd||{},s='<h2>Focus sessions</h2><div class="chips">';
+[25,45,50].forEach(function(m){s+='<button class="chip'+(S.bl==m?' on':'')+'" onclick="S.bl='+m+';save();render()">'+m+' min</button>'});s+='</div>';
+if(!n)s+='<p class="mu">Tap +1 block to plan your study sessions.</p>';
+for(var i=0;i<n;i++){var run=S.tm&&S.tm.i==i&&S.tm.k==key(0);
+s+='<div class="card row"><b>Block '+(i+1)+'</b><span class="mu" id="tl'+i+'" style="flex:1">'+(bd[i]?'Done':run?'':S.bl+' min')+'</span>'+(bd[i]?'<span class="tag">✓</span>':run?'<button class="chip" onclick="tstop()">Stop</button>':'<button class="btn" onclick="tstart('+i+')">Start</button>')+'</div>'}
+return s}
+function tstart(i){ac();askN();S.tm={i:i,k:key(0),end:Date.now()+S.bl*60000};save();render();tick()}
+function tstop(){S.tm=null;save();render()}
+function tdone(){var tm=S.tm;S.tm=null;var d=day(tm.k);d.bd=d.bd||{};d.bd[tm.i]=1;d.s=Object.keys(d.bd).length;save();beep();note("Study block done. Take a 5-minute break.");render()}
+function tick(){if(!S.tm)return;var r=S.tm.end-Date.now();if(r<=0){tdone();return}var e=document.getElementById("tl"+S.tm.i);if(e&&S.tm.k==key(0))e.textContent=fmt(r)+" left"}
 function tt(i){var d=day(key(0));d.tc[i]=d.tc[i]?0:1;save();render()}
 function vProb(){
 var s='<h1>Problems</h1><p class="mu">Pick the ones that sound like you. Each adds a daily habit to Today. Wellness tips only, not medical advice.</p>';
@@ -152,7 +168,7 @@ s+='<div><div class="big">'+tot+'</div><p class="mu">study blocks</p></div><div>
 for(var o=-6;o<=0;o++){var k=key(o),p=Math.round(score(k)*100),nm=new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}).slice(0,2);s+='<div style="height:'+Math.max(3,p)+'%"><span style="margin-top:'+(p>85?'-18':'0')+'px"></span></div>'}
 s+='</div><div class="bars" style="height:auto;margin:6px 0 0;align-items:flex-start">';
 for(var o=-6;o<=0;o++){var k=key(o);s+='<span style="flex:1;text-align:center;font-size:11px;color:#8e98ab;background:none;min-height:0">'+new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}).slice(0,2)+'</span>'}
-s+='</div></div><p class="mu">Your data stays on this device. Clearing browser data erases it.</p>';
+s+='</div></div><p class="mu">Your data stays on this device. Clearing browser data erases it.</p>'+vLog()+vBk();
 return s}
 function vDiet(){
 var s='<h1>Diet</h1><p class="mu">Simple eating habits for steady energy, mood and health. Take what helps; there is no need to follow it strictly.</p><h2>The hand-portion plate</h2><p class="mu">Use your hand to size each meal. No counting needed.</p>';
@@ -165,25 +181,58 @@ if(!t)L=["Easy walk 10 minutes","Stretch 5 minutes"];
 else if(dw==0)L=["Play a sport or brisk walk, 20-30 min","Stretch 5 min"];
 else{L=W[S.eq][t];if(f[1]){var q=L.filter(function(e){return f[1].test(e)});if(q.length>=2)L=q.concat(["Stretch 3 min"])}}
 return{focus:t?f[0]:"Rest",t:t,list:L,id:S.eq+"_"+t+"_"+dw+"_"}}
-var PO={
-squat:{n:"Hips back, chest up, knees over toes.",f:["58,10|58,16 58,38;58,38 58,50 56,62 64,62;58,20 72,24","70,24|68,29 52,44;52,44 72,50 62,62 70,62;66,31 84,34"]},
-pushup:{n:"Body in one line, lower your chest toward the floor.",f:["18,28|24,32 62,42 100,60;28,33 28,60","18,46|24,50 62,52 100,60;28,51 38,42 28,60"]},
-plank:{n:"Hold a straight line from head to heels.",f:["18,40|24,44 62,48 100,60;26,45 26,60"]},
-row:{n:"Hinge forward, pull the weight to your ribs.",f:["30,20|36,26 62,38;62,38 60,50 58,62 66,62;42,28 44,48","30,20|36,26 62,38;62,38 60,50 58,62 66,62;42,28 52,36 50,28"]},
-press:{n:"Press straight up, ribs down.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 70,26 70,16","60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 68,8 68,0"]},
-lunge:{n:"Step, drop the back knee, push back up.",f:["58,10|58,16 58,38;58,38 58,50 56,62 64,62;58,22 66,28","62,14|62,20 62,36;62,36 80,42 80,62 86,62;62,36 44,52 36,62"]},
-bridge:{n:"Lift hips until knees, hips and shoulders line up.",f:["14,54|20,58 56,58;56,58 76,40 84,60 92,60","14,54|20,58 54,44;54,44 76,40 84,60 92,60"]},
-dip:{n:"Hands on a sturdy bench or chair, bend your elbows.",f:["42,10|10,34 46,34;42,18 42,34;42,16 44,44;44,44 70,46 76,62","42,10|10,34 46,34;42,28 34,34;42,26 44,52;44,52 70,52 76,62"]},
-curl:{n:"Elbows tight to your sides, curl up slowly.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 62,32 62,44","60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 62,32 74,26"]},
-stretch:{n:"Move slowly and breathe.",f:["60,10|60,16 60,38;60,38 60,50 58,62 66,62;60,20 60,2","66,12|60,16 56,38;56,38 56,50 54,62 62,62;60,20 74,6"]}};
-function poseOf(e){return /push/i.test(e)?"pushup":/plank|dead bug|superman/i.test(e)?"plank":/squat|goblet|swing/i.test(e)?"squat":/lunge|step/i.test(e)?"lunge":/bridge/i.test(e)?"bridge":/dip/i.test(e)?"dip":/curl|pushdown/i.test(e)?"curl":/press/i.test(e)?"press":/row|pull|deadlift/i.test(e)?"row":"stretch"}
-function fig(f){var p=f.split("|"),h=p[0].split(","),s='<circle cx="'+h[0]+'" cy="'+h[1]+'" r="6" fill="none" stroke="#8aa2ff" stroke-width="2.5"/>';p[1].split(";").forEach(function(l){s+='<polyline points="'+l+'" fill="none" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'});return '<svg viewBox="0 0 120 70"><line x1="0" y1="63" x2="120" y2="63" stroke="#2a3140"/>'+s+'</svg>'}
-function demos(L){var seen={},s='';L.forEach(function(e){var k=poseOf(e);if(seen[k])return;seen[k]=1;var o=PO[k];s+='<div class="card"><b>'+esc(e.replace(/ \d.*$/,""))+'</b><div class="row demo">'+o.f.map(fig).join('<span class="mu">→</span>')+'</div><p class="mu">'+o.n+'</p></div>'});return s}
-function vCal(){var n=new Date(),y=n.getFullYear(),m=n.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),s='<h1>Calendar</h1><p class="mu">'+n.toLocaleDateString(undefined,{month:"long",year:"numeric"})+'. Brighter days mean more habits done.</p><div class="card"><div class="cal">';
+var L0="60,52 61,66 60,78 69,80",F0="58,52 59,66 58,78 67,80",BEN='<rect x="6" y="54" width="40" height="7" rx="2" fill="#4b5568"/><rect x="10" y="61" width="4" height="19" fill="#4b5568"/><rect x="38" y="61" width="4" height="19" fill="#4b5568"/>';
+var PX={
+squat:{m:"Legs, glutes, core",s:["Feet shoulder-width apart, chest up","Sit your hips back and down until thighs are about parallel to the floor","Push through your heels to stand tall"],x:"knees caving in or heels lifting off the floor",f:[{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 68,36 70,40",p:[72,40],ar:[[30,34,30,60]]},{h:[74,26],t:"70,35 54,56",l:"54,56 78,62 64,78 74,80",fl:"52,56 76,62 62,78 72,80",a:"70,38 80,44 80,48",p:[82,48],ar:[[30,60,30,34]]}]},
+pushup:{m:"Chest, shoulders, triceps, core",s:["Hands under shoulders, body in one straight line","Lower your chest toward the floor, elbows about 45 degrees from your body","Press the floor away until your arms are straight"],x:"sagging hips or flaring your elbows wide",f:[{h:[28,48],t:"38,54 84,64",l:"84,64 120,76 126,80",a:"38,56 38,80",ar:[[62,34,62,54]]},{h:[28,66],t:"38,70 84,72",l:"84,72 120,78 126,80",a:"38,72 50,76 38,80",ar:[[62,62,62,42]]}]},
+plank:{m:"Core, shoulders, glutes",s:["Elbows under shoulders, forearms flat on the floor","Squeeze abs and glutes so your body is one straight line","Breathe steadily and hold"],x:"hips sagging or piking up",f:[{h:[28,52],t:"38,60 84,66",l:"84,66 120,76 126,80",a:"38,62 42,78 56,80"}]},
+row:{m:"Upper back, biceps, grip",s:["Hinge forward at the hips with a flat back, knees slightly bent","Pull the weight toward your ribs and squeeze your shoulder blades","Lower slowly until your arms are straight"],x:"rounding your back or jerking the weight",f:[{h:[32,36],t:"44,40 72,52",l:"72,52 74,66 72,78 80,80",fl:"70,52 72,66 70,78 78,80",a:"46,42 46,58 46,68",p:[46,70],an:[6,58],ar:[[58,70,58,52]]},{h:[32,36],t:"44,40 72,52",l:"72,52 74,66 72,78 80,80",fl:"70,52 72,66 70,78 78,80",a:"46,42 60,46 50,52",p:[50,54],an:[6,58],ar:[[58,52,58,70]]}]},
+press:{m:"Shoulders, triceps, upper chest",s:["Stand tall, hold the weight at shoulder height, abs tight","Press straight up until your arms are fully extended","Lower back to your shoulders with control"],x:"arching your lower back",f:[{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 70,36 66,26",p:[66,22],ar:[[88,44,88,18]]},{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 63,20 64,14",p:[64,10],ar:[[88,18,88,44]]}]},
+lunge:{m:"Quads, glutes, balance",s:["Stand tall with hands on hips","Step one foot forward and lower until both knees are about 90 degrees","Push through the front heel to return"],x:"front knee drifting past your toes or leaning forward",f:[{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 68,38 62,48",ar:[[74,68,100,68]]},{h:[62,16],t:"62,26 62,50",l:"62,50 84,56 84,78 92,80",fl:"62,50 46,68 38,78 32,80",a:"62,30 70,38 64,48",ar:[[26,64,26,40]]}]},
+bridge:{m:"Glutes, hamstrings, lower back",s:["Lie on your back, knees bent, feet flat on the floor","Squeeze your glutes and lift hips until your body forms a straight line","Pause at the top, then lower slowly"],x:"arching your lower back instead of squeezing the glutes",f:[{h:[12,72],t:"22,74 58,74",l:"58,74 80,56 88,77 96,80",a:"22,76 40,78 56,78",ar:[[62,68,62,48]]},{h:[12,72],t:"22,74 58,58",l:"58,58 80,56 88,77 96,80",a:"22,76 40,78 56,78",ar:[[62,52,62,70]]}]},
+dip:{fx:BEN,m:"Triceps, chest, shoulders",s:["Hands on the edge of a sturdy bench, legs out in front","Bend your elbows to lower your body straight down","Press up until your arms are straight"],x:"letting your shoulders roll forward or going too deep",f:[{h:[46,16],t:"44,28 52,58",l:"52,58 80,58 96,78 104,80",a:"44,30 44,54",ar:[[70,36,70,56]]},{h:[48,28],t:"46,40 54,68",l:"54,68 82,66 98,78 106,80",a:"46,42 36,48 42,54",ar:[[72,58,72,38]]}]},
+curl:{m:"Biceps, forearms",s:["Stand tall, elbows tight to your sides","Curl the weight toward your shoulder without swinging","Lower slowly until your arm is straight"],x:"swinging your body or lifting your elbows",f:[{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 62,42 62,54",p:[62,58],ar:[[86,56,86,36]]},{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 62,42 76,38",p:[78,36],ar:[[86,36,86,56]]}]},
+stretch:{m:"Whole body, mobility",s:["Stand tall, feet hip-width apart","Reach both arms overhead and lean gently to one side","Breathe slowly, then switch sides"],x:"bouncing or forcing the stretch",f:[{h:[60,14],t:"60,24 60,52",l:L0,fl:F0,a:"60,28 62,42 62,54",ar:[[86,52,86,22]]},{h:[68,14],t:"63,24 58,52",l:L0,fl:F0,a:"63,28 70,14 74,2",ar:[[34,30,50,30]]}]}};
+var L1="52,52 53,66 52,78 61,80",F1="50,52 51,66 50,78 59,80";
+PX.bandrow={m:"Upper back, biceps, rear shoulders",s:["Anchor the band at chest height, stand tall with arms straight","Pull your elbows back and squeeze your shoulder blades together","Return slowly with control"],x:"shrugging your shoulders or leaning back",f:[{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 70,32 86,34",p:[86,34],an:[132,34],ar:[[96,46,68,46]]},{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 42,36 58,40",p:[58,40],an:[132,34],ar:[[66,50,94,50]]}]};
+PX.pullapart={m:"Rear shoulders, upper back",s:["Hold the band at chest height, arms straight, hands close together","Pull your hands apart sideways until the band touches your chest","Return slowly, keeping your arms straight"],x:"bending your elbows or shrugging your shoulders",f:[{h:[70,14],t:"70,24 70,52",l:"70,52 66,66 64,78 58,80",fl:"70,52 74,66 76,78 82,80",a:"70,28 62,34 68,38",fa:"70,28 78,34 72,38",p:[68,38],an:[72,38],ar:[[56,48,30,48],[84,48,110,48]]},{h:[70,14],t:"70,24 70,52",l:"70,52 66,66 64,78 58,80",fl:"70,52 74,66 76,78 82,80",a:"70,28 50,30 30,30",fa:"70,28 90,30 110,30",p:[30,30],an:[110,30],ar:[[34,46,58,46],[106,46,82,46]]}]};
+PX.chestpress={m:"Chest, shoulders, triceps",s:["Wrap the band behind your back and hold the ends at chest height","Push both hands straight forward until your arms are extended","Return slowly until your hands are back at your chest"],x:"shrugging your shoulders or letting the band twist",f:[{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 46,40 60,38",p:[60,38],an:[30,38],ar:[[66,50,96,50]]},{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 68,32 84,34",p:[84,34],an:[30,38],ar:[[96,48,66,48]]}]};
+PX.tricep={m:"Triceps",s:["Anchor the band high, such as over a door, elbows pinned to your sides","Push your hands down until your arms are straight","Let your hands rise slowly without moving your elbows"],x:"flaring your elbows or leaning over the band",f:[{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 54,42 66,34",p:[66,34],an:[68,0],ar:[[82,36,82,60]]},{h:[52,14],t:"52,24 52,52",l:L1,fl:F1,a:"52,28 54,42 56,58",p:[56,58],an:[68,0],ar:[[82,60,82,36]]}]};
+PX.benchpress={fx:'<rect x="14" y="58" width="92" height="6" rx="2" fill="#4b5568"/><rect x="22" y="64" width="4" height="16" fill="#4b5568"/><rect x="94" y="64" width="4" height="16" fill="#4b5568"/>',m:"Chest, shoulders, triceps",s:["Lie on a bench, feet flat, weights above your chest with arms straight","Lower the weights slowly to the sides of your chest","Press back up until your arms are straight"],x:"bouncing the weight or lifting your hips off the bench",f:[{h:[22,50],t:"32,52 70,52",l:"70,52 90,48 94,78 102,80",a:"36,50 36,28",p:[36,26],ar:[[54,26,54,44]]},{h:[22,50],t:"32,52 70,52",l:"70,52 90,48 94,78 102,80",a:"36,50 46,44 38,40",p:[38,40],ar:[[54,44,54,26]]}]};
+PX.pulldown={fx:'<rect x="52" y="66" width="40" height="5" rx="2" fill="#4b5568"/>',m:"Lats, upper back, biceps",s:["Sit tall, grip the bar slightly wider than your shoulders","Pull the bar down to your upper chest, elbows going down and back","Let it rise slowly until your arms are straight"],x:"leaning far back or pulling with your hands only",f:[{h:[60,26],t:"60,36 62,64",l:"62,64 84,64 86,80 94,80",a:"60,40 66,22 68,8",p:[68,6],ar:[[88,10,88,34]]},{h:[58,26],t:"58,36 62,64",l:"62,64 84,64 86,80 94,80",a:"58,40 54,50 64,36",p:[64,34],ar:[[88,34,88,10]]}]};
+PX.pike={m:"Shoulders, triceps, core",s:["Hands and feet on the floor, hips high so your body makes an upside-down V","Bend your elbows and lower the top of your head toward the floor","Press back up to the V shape"],x:"letting your hips drop or flaring your elbows",f:[{h:[30,56],t:"40,58 76,32",l:"76,32 112,78 118,80",a:"40,60 28,80",ar:[[58,52,50,68]]},{h:[28,72],t:"36,72 76,32",l:"76,32 112,78 118,80",a:"36,74 46,78 28,80",ar:[[62,66,54,50]]}]};
+function poseOf(e){var t=e.toLowerCase();return /pike/.test(t)?"pike":/dip/.test(t)?"dip":/pull-?apart/.test(t)?"pullapart":/pulldown/.test(t)?"pulldown":/pushdown|tricep/.test(t)?"tricep":/bench press/.test(t)?"benchpress":/chest press/.test(t)?"chestpress":/band.*row|towel/.test(t)?"bandrow":/push/.test(t)?"pushup":/plank|dead bug|superman/.test(t)?"plank":/squat|goblet|swing/.test(t)?"squat":/lunge|step/.test(t)?"lunge":/bridge/.test(t)?"bridge":/curl/.test(t)?"curl":/press/.test(t)?"press":/row|deadlift/.test(t)?"row":"stretch"}
+function eqOf(e){return /backpack/i.test(e)?"backpack":/bottle/i.test(e)?"bottle":/towel/i.test(e)?"towel":/band/i.test(e)?"band":S.eq=="gym"&&/press|curl|row|deadlift|squat|pulldown|pushdown/i.test(e)?"dumbbell":"none"}
+function nm(e){return e.replace(/ \d.*$/,"").trim()}
+function fm(x){return (x.w?x.w+" kg \u00d7 ":"")+x.r+" reps ("+x.k+")"}
+function lg(i){var n=nm(plan().list[i]),a=(S.lg||{})[n]||[],l=a[a.length-1];return '<div class="row" style="margin-top:8px"><input type="number" id="lw" placeholder="kg" style="width:76px;margin:0"><input type="number" id="lr" placeholder="reps" style="width:76px;margin:0"><button class="btn" onclick="ls('+i+')">Log</button></div><p class="mu">'+(l?"Last: "+fm(l):"Log your reps and weight to track progress.")+'</p>'}
+function ls(i){var n=nm(plan().list[i]),w=+document.getElementById("lw").value||0,r=+document.getElementById("lr").value||0;if(!r)return;S.lg=S.lg||{};(S.lg[n]=S.lg[n]||[]).push({k:key(0),w:w,r:r});save();render()}
+function vLog(){var ks=Object.keys(S.lg||{}),s='<h2>Strength log</h2>';if(!ks.length)return s+'<p class="mu">Log reps and weight from any exercise in the Move tab to see your progress here.</p>';ks.forEach(function(n){var a=S.lg[n];s+='<div class="card"><b>'+esc(n)+'</b><p class="mu">First: '+fm(a[0])+'<br>Latest: '+fm(a[a.length-1])+'<br>Entries: '+a.length+'</p></div>'});return s}
+function vBk(){return '<h2>Backup</h2><p class="mu">Your data lives only on this phone. Save a backup so you never lose your streaks and notes.</p><div class="chips"><button class="chip" onclick="bkDl()">Download backup</button><button class="chip" onclick="bkTxt()">Show backup text</button></div><textarea id="bk" style="min-height:90px" placeholder="Backup text appears here. To restore, paste a backup here and tap Restore."></textarea><div class="chips"><button class="chip" onclick="bkRs()">Restore from text</button><label class="chip">Restore from file<input type="file" accept=".json,application/json" style="display:none" onchange="bkFile(this)"></label></div>'}
+function bkTxt(){document.getElementById("bk").value=JSON.stringify(S)}
+function bkDl(){try{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="steady-backup-"+key(0)+".json";document.body.appendChild(a);a.click();a.remove()}catch(e){}bkTxt()}
+function bkRs(){var v=document.getElementById("bk").value.trim();try{var o=JSON.parse(v);if(!o||typeof o!="object"||!o.d)throw 1;S=o;S.tm=null;fixS();save();render();note("Backup restored")}catch(e){note("That backup is not valid")}}
+function bkFile(i){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){document.getElementById("bk").value=r.result;bkRs()};r.readAsText(f)}
+function eqTxt(e,q){var b={backpack:"Backpack filled with books, held like a kettlebell",bottle:"Water bottle or small jug",band:"Resistance band, anchored at a door or under your feet",dumbbell:"Dumbbells, barbell or gym machine",none:"No equipment, just your body"}[q];if(/towel/i.test(e))b="Towel looped around a sturdy door handle";if(/dip/i.test(e))b+=" + a sturdy bench, chair or bed edge";if(/step/i.test(e))b+=" + a sturdy chair or bench";if(/incline|bed/i.test(e))b+=" + a bed or bench";return b}
+function bn(a,w,c){return '<polyline points="'+a+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>'}
+function arr(a){var t=Math.atan2(a[3]-a[1],a[2]-a[0]),h=6,x=a[2],y=a[3];return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+x+'" y2="'+y+'" stroke="#ffb86b" stroke-width="2.5" stroke-dasharray="4 3"/><polygon points="'+x+','+y+' '+(x-h*Math.cos(t-.5)).toFixed(1)+','+(y-h*Math.sin(t-.5)).toFixed(1)+' '+(x-h*Math.cos(t+.5)).toFixed(1)+','+(y-h*Math.sin(t+.5)).toFixed(1)+'" fill="#ffb86b"/>'}
+function item(p,q,an){var x=p[0],y=p[1];if(q=="backpack")return '<rect x="'+(x-8)+'" y="'+(y-11)+'" width="16" height="22" rx="5" fill="#b9824f"/><rect x="'+(x-5)+'" y="'+(y-3)+'" width="10" height="7" rx="2" fill="#8a5d34"/>';if(q=="bottle")return '<rect x="'+(x-3.5)+'" y="'+(y-8)+'" width="7" height="17" rx="2" fill="#5ab0ff"/><rect x="'+(x-2)+'" y="'+(y-11)+'" width="4" height="4" fill="#e9ecf2"/>';if(q=="dumbbell")return '<rect x="'+(x-10)+'" y="'+(y-1.5)+'" width="20" height="3" fill="#aab3c5"/><rect x="'+(x-13)+'" y="'+(y-6)+'" width="6" height="12" rx="1.5" fill="#c9d1e3"/><rect x="'+(x+7)+'" y="'+(y-6)+'" width="6" height="12" rx="1.5" fill="#c9d1e3"/>';if(q=="band"||q=="towel")return '<line x1="'+x+'" y1="'+y+'" x2="'+an[0]+'" y2="'+an[1]+'" stroke="#5fd6a8" stroke-width="3"/><circle cx="'+an[0]+'" cy="'+an[1]+'" r="3.5" fill="#5fd6a8"/><circle cx="'+x+'" cy="'+y+'" r="3.5" fill="#5fd6a8"/>';return ""}
+function fr(f,q,fx,lab){var s='<svg viewBox="0 0 140 90"><line x1="0" y1="81" x2="140" y2="81" stroke="#2a3140" stroke-width="2"/>'+(fx||"");if(f.fa)s+=bn(f.fa,5,"#7a8499");if(f.fl)s+=bn(f.fl,6.5,"#7a8499");s+=bn(f.t,9,"#6f87e8")+bn(f.l,6.5,"#e9ecf2")+'<circle cx="'+f.h[0]+'" cy="'+f.h[1]+'" r="7.5" fill="#e9ecf2"/>';if(f.a)s+=bn(f.a,5,"#e9ecf2");if(f.p)s+=item(f.p,q,f.an||[62,79]);(f.ar||[]).forEach(function(a){s+=arr(a)});return s+'<text x="4" y="11" fill="#8e98ab" font-size="9">'+lab+'</text></svg>'}
+function detail(e,i){var k=poseOf(e),o=PX[k],q=eqOf(e);return '<div class="card"><div class="row demo">'+o.f.map(function(f,j){return fr(f,q,o.fx,o.f.length>1?(j?"Finish":"Start"):"Hold")}).join("")+'</div><p class="mu">Orange arrows show the next movement.</p><p class="mu"><b>Equipment:</b> '+eqTxt(e,q)+'</p><p class="mu"><b>Works:</b> '+o.m+'</p><ol style="padding-left:18px;margin:6px 0;font-size:13.5px">'+o.s.map(function(x){return "<li>"+x+"</li>"}).join("")+'</ol><p class="doc">Avoid: '+o.x+'</p>'+lg(i)+'</div>'}
+var openEx=-1;
+function exRow(id,e,on,i){var o=openEx==i;return '<div>'+chkBtn(id,e,on,"tx('"+id+"')")+'<button class="chip" style="margin:-2px 0 6px" onclick="openEx='+(o?-1:i)+';render()">'+(o?"Hide \u25b4":"How to do it \u25be")+'</button>'+(o?detail(e,i):"")+'</div>'}
+var calOff=0,calSel=key(0);
+function evPanel(){S.ev=S.ev||[];var l=S.ev.filter(function(e){return e.k==calSel}),s='<h2>'+new Date(calSel+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})+'</h2>';
+if(!l.length)s+='<p class="mu">No events on this date.</p>';
+S.ev.forEach(function(e,i){if(e.k!=calSel)return;s+='<div class="sw"><input type="checkbox" '+(e.on?'checked':'')+' onchange="S.ev['+i+'].on=this.checked;save();askN()"><span style="flex:1">'+(e.t?esc(e.t)+' · ':'')+esc(e.l)+'</span><button class="chip" onclick="de('+i+')">Delete</button></div>'});
+s+='<div class="row" style="margin-top:8px"><input type="time" id="et" style="width:112px;background:var(--sf2);border:1px solid var(--ln);border-radius:12px;color:var(--tx);font:inherit;padding:9px"><input type="text" id="el" placeholder="Event name" style="margin:0"><button class="btn" onclick="ae()">Add</button></div><p class="mu">Add a time and keep the box ticked to get a reminder then, while this page is open. With no time, it is just a note on that date.</p>';return s}
+function ae(){var t=document.getElementById("et").value,l=document.getElementById("el").value.trim();if(!l)return;S.ev=S.ev||[];S.ev.push({k:calSel,t:t,l:l,on:!!t});S.ev.sort(function(a,b){return a.k+a.t<b.k+b.t?-1:1});save();askN();render()}
+function de(i){S.ev.splice(i,1);save();render()}
+function vCal(){var n=new Date(),v=new Date(n.getFullYear(),n.getMonth()+calOff,1),y=v.getFullYear(),m=v.getMonth(),first=v.getDay(),dim=new Date(y,m+1,0).getDate(),s='<h1>Calendar</h1><div class="row" style="justify-content:space-between"><button class="chip" onclick="calOff--;render()">‹ Prev</button><b>'+v.toLocaleDateString(undefined,{month:"long",year:"numeric"})+'</b><button class="chip" onclick="calOff++;render()">Next ›</button></div><p class="mu">Tap a date to see or add events. Brighter days mean more habits done.</p><div class="card"><div class="cal">';
 ["S","M","T","W","T","F","S"].forEach(function(x){s+='<b class="mu">'+x+'</b>'});
 for(var i=0;i<first;i++)s+='<i></i>';
-for(var d=1;d<=dim;d++){var k=new Date(y,m,d).toLocaleDateString("en-CA"),p=score(k);s+='<span class="cd'+(d==n.getDate()?' td':'')+'" style="background:rgba(138,162,255,'+(p*.7).toFixed(2)+')">'+d+'</span>'}
-s+='</div></div><h2>Your weekly plan</h2><p class="mu">Set your free minutes for each day. The Move tab picks a different workout focus each day to fit.</p>';
+for(var d=1;d<=dim;d++){var k=new Date(y,m,d).toLocaleDateString("en-CA"),p=score(k),hv=(S.ev||[]).some(function(e){return e.k==k});s+='<button class="cd'+(k==key(0)?' td':'')+(k==calSel?' sel':'')+'" onclick="calSel=\''+k+'\';render()" style="background:rgba(138,162,255,'+(p*.7).toFixed(2)+')">'+d+(hv?'<i class="dot"></i>':'')+'</button>'}
+s+='</div></div>'+evPanel()+'<h2>Your weekly plan</h2><p class="mu">Set your free minutes for each day. The Move tab picks a different workout focus each day to fit.</p>';
 ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(function(nm,i){s+='<div class="card"><div class="row"><b style="width:44px">'+nm+'</b><span class="mu">'+FOC[i][0]+'</span></div><div class="chips">';[0,10,20,30].forEach(function(t){s+='<button class="chip'+(S.ft[i]==t?' on':'')+'" onclick="S.ft['+i+']='+t+';save();render()">'+(t?t+(t==30?'+':'')+' min':'Rest')+'</button>'});s+='</div></div>'});
 return s}
 var V={today:vToday,move:vMove,cal:vCal,study:vStudy,diet:vDiet,problems:vProb,notes:vNotes,stats:vStats};
@@ -197,8 +246,9 @@ function askN(){try{if("Notification" in window&&Notification.permission=="defau
 var RM={wake:["08:00","Time to wake up"],bf:["08:30","Eat something before you leave"],study:["18:45","Start your study block"],stop:["23:15","Stop work and wind down"],bed:["23:45","Get in bed. Sleep time"]};
 var lastF="";
 setInterval(function(){var n=new Date(),hm=("0"+n.getHours()).slice(-2)+":"+("0"+n.getMinutes()).slice(-2);if(hm==lastF)return;lastF=hm;
-(S.rm||[]).forEach(function(r){if(r.on&&r.t==hm){var t=document.getElementById("toast");t.textContent=r.l;t.style.display="block";setTimeout(function(){t.style.display="none"},8000);try{if("Notification" in window&&Notification.permission=="granted")new Notification("Steady",{body:r.l})}catch(e){}}})},20000);
-render();
+(S.ev||[]).forEach(function(e){if(e.on&&e.t&&e.k==key(0)&&e.t==hm)note("Reminder: "+e.l)});(S.rm||[]).forEach(function(r){if(r.on&&r.t==hm){var t=document.getElementById("toast");t.textContent=r.l;t.style.display="block";setTimeout(function(){t.style.display="none"},8000);try{if("Notification" in window&&Notification.permission=="granted")new Notification("Steady",{body:r.l})}catch(e){}}})},20000);
+setInterval(tick,1000);document.addEventListener("visibilitychange",tick);
+render();tick();
 </script>
 </body>
 </html>
